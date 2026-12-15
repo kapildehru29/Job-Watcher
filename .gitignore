@@ -1,0 +1,10 @@
+# Build output
+target/
+
+# Local database
+data/
+
+# IDE files
+.idea/
+*.iml
+.vscode/

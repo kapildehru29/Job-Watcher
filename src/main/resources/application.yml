@@ -1,0 +1,43 @@
+spring:
+  datasource:
+    url: jdbc:sqlite:data/jobs.db
+    hikari:
+      maximum-pool-size: 1
+  sql:
+    init:
+      mode: always
+
+jobwatch:
+  poll-interval: PT1H
+  request-delay-ms: 5000
+  max-pages-per-portal: 25
+  filter:
+    location-keywords:
+      -  Bengaluru
+      -  Bangalore
+      -  Remote
+      -  Pune
+      -  Beijing
+    title-exclude-keywords:
+      -  internship
+      -  intern
+      -  fresher
+      -  trainee
+      -  graduate
+      -  director
+      -  manager
+  portals:
+    - name: autodesk
+      host: https://autodesk.wd1.myworkdayjobs.com
+      tenant: autodesk
+      site: Ext
+      search-texts:
+        - ""
+    - name: visa
+      host: https://visa.wd5.myworkdayjobs.com
+      tenant: visa
+      site: Visa
+      search-texts:
+        - backend engineer
+        - java developer
+        - software developer
