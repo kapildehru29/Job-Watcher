@@ -1,6 +1,7 @@
 package com.example.jobwatch.persistence;
 
-import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -37,9 +38,9 @@ public class JobRepository {
                 .param("location", job.location())
                 .param("postedOn", job.postedOn())
                 .param("url", job.url())
-                .param("passedFilter", passedFilter ? 1 : 0)
+                .param("passedFilter", passedFilter)
                 .param("status", status)
-                .param("firstSeenAt", Instant.now().toString())
+                .param("firstSeenAt", OffsetDateTime.now(ZoneOffset.UTC))
                 .update();
         return rows == 1;
     }

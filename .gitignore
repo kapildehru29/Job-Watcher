@@ -8,3 +8,5 @@ data/
 .idea/
 *.iml
 .vscode/
+# Secrets
+.env
