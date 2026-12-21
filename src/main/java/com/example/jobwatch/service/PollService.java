@@ -23,13 +23,16 @@ public class PollService {
     private final WorkdayClient client;
     private final JobFilter filter;
     private final JobRepository repository;
+    private final DiscoveryPublisher discoveryPublisher;
 
     public PollService(JobWatchProperties properties, WorkdayClient client,
-                       JobFilter filter, JobRepository repository) {
+                       JobFilter filter, JobRepository repository,
+                       DiscoveryPublisher discoveryPublisher) {
         this.properties = properties;
         this.client = client;
         this.filter = filter;
         this.repository = repository;
+        this.discoveryPublisher = discoveryPublisher;
     }
 
     @Scheduled(initialDelay = 0, fixedDelayString = "${jobwatch.poll-interval}")
@@ -44,6 +47,11 @@ public class PollService {
             } catch (Exception e) {
                 log.error("[{}] Poll failed", portal.name(), e);
             }
+        }
+        try {
+            discoveryPublisher.publishPending();
+        } catch (Exception e) {
+            log.error("Publishing failed, will retry on the next poll", e);
         }
     }
 

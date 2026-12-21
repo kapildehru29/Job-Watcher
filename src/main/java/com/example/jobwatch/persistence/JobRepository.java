@@ -2,10 +2,12 @@ package com.example.jobwatch.persistence;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.example.jobwatch.messaging.JobDiscovered;
 import com.example.jobwatch.model.JobPosting;
 
 @Repository
@@ -43,5 +45,22 @@ public class JobRepository {
                 .param("firstSeenAt", OffsetDateTime.now(ZoneOffset.UTC))
                 .update();
         return rows == 1;
+    }
+
+    public List<JobDiscovered> findUnpublished() {
+        return jdbc.sql("""
+                SELECT id AS job_id, portal, title, location, url
+                FROM jobs
+                WHERE status = 'NEW' AND passed_filter AND published_at IS NULL
+                ORDER BY id
+                """)
+                .query(JobDiscovered.class)
+                .list();
+    }
+
+    public void markPublished(long jobId) {
+        jdbc.sql("UPDATE jobs SET published_at = now() WHERE id = :id")
+                .param("id", jobId)
+                .update();
     }
 }

@@ -5,6 +5,18 @@ spring:
     password: ${POSTGRES_PASSWORD}
   flyway:
     enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        # Fail quickly if the broker is down; the poller tries again next run.
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 8000
+    consumer:
+      # A new consumer group starts from the oldest message, so nothing is skipped.
+      auto-offset-reset: earliest
 
 jobwatch:
   poll-interval: PT1H
