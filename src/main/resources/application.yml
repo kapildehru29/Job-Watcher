@@ -52,3 +52,52 @@ jobwatch:
         - backend engineer
         - java developer
         - software developer
+    - name: mastercard
+      host: https://mastercard.wd1.myworkdayjobs.com
+      tenant: mastercard
+      site: CorporateCareers
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: adobe
+      host: https://adobe.wd5.myworkdayjobs.com
+      tenant: adobe
+      site: external_experienced
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: salesforce
+      host: https://salesforce.wd12.myworkdayjobs.com
+      tenant: salesforce
+      site: External_Career_Site
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: nvidia
+      host: https://nvidia.wd5.myworkdayjobs.com
+      tenant: nvidia
+      site: NVIDIAExternalCareerSite
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: expedia
+      host: https://expedia.wd108.myworkdayjobs.com
+      tenant: expedia
+      site: search
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: intel
+      host: https://intel.wd1.myworkdayjobs.com
+      tenant: intel
+      site: External
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: redhat
+      host: https://redhat.wd5.myworkdayjobs.com
+      tenant: redhat
+      site: jobs
+      search-texts:
+        - backend engineer
+        - java developer
