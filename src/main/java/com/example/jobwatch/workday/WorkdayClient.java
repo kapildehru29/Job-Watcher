@@ -60,7 +60,7 @@ public class WorkdayClient {
             throws InterruptedException {
         int total = 0;
 
-        for (int page = 0; page < properties.maxPagesperPortal(); page++) {
+        for (int page = 0; page < properties.maxPagesPerPortal(); page++) {
             int offset = page * PAGE_SIZE;
             JsonNode root = fetchPage(portal, searchText, offset);
 

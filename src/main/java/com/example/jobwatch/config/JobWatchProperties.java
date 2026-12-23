@@ -9,12 +9,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record JobWatchProperties(
     Duration pollInterval,
     long requestDelayMs,
-    int maxPagesperPortal,
+    int maxPagesPerPortal,
     Filter filter,
     List<Portal> portals) {
 
         public record Filter(
-            List<String> locationKeyWords,
+            List<String> locationKeywords,
             List<String> titleExcludeKeywords){
         }
 

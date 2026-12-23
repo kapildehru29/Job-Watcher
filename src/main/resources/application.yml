@@ -1,11 +1,10 @@
 spring:
   datasource:
-    url: jdbc:sqlite:data/jobs.db
-    hikari:
-      maximum-pool-size: 1
-  sql:
-    init:
-      mode: always
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/${POSTGRES_DB:jobwatch}
+    username: ${POSTGRES_USER:jobwatch}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    enabled: true
 
 jobwatch:
   poll-interval: PT1H

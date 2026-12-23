@@ -21,7 +21,7 @@ public class JobFilter {
         this.titleExcludes = properties.filter().titleExcludeKeywords().stream()
                 .map(keyword -> Pattern.compile("\\b" + Pattern.quote(lower(keyword)) + "\\b"))
                 .toList();
-        this.locationKeywords = properties.filter().locationKeyWords().stream()
+        this.locationKeywords = properties.filter().locationKeywords().stream()
                 .map(JobFilter::lower)
                 .toList();
     }
