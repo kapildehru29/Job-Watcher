@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.example.jobwatch.config.JobWatchProperties;
 import com.example.jobwatch.config.JobWatchProperties.Portal;
@@ -23,13 +24,18 @@ public class PollService {
     private final WorkdayClient client;
     private final JobFilter filter;
     private final JobRepository repository;
+    private final DiscoveryPublisher discoveryPublisher;
+    private final TransactionTemplate transaction;
 
     public PollService(JobWatchProperties properties, WorkdayClient client,
-                       JobFilter filter, JobRepository repository) {
+                       JobFilter filter, JobRepository repository,
+                       DiscoveryPublisher discoveryPublisher, TransactionTemplate transaction) {
         this.properties = properties;
         this.client = client;
         this.filter = filter;
         this.repository = repository;
+        this.discoveryPublisher = discoveryPublisher;
+        this.transaction = transaction;
     }
 
     @Scheduled(initialDelay = 0, fixedDelayString = "${jobwatch.poll-interval}")
@@ -45,12 +51,25 @@ public class PollService {
                 log.error("[{}] Poll failed", portal.name(), e);
             }
         }
+        try {
+            discoveryPublisher.publishPending();
+        } catch (Exception e) {
+            log.error("Publishing failed, will retry on the next poll", e);
+        }
     }
 
     private void pollPortal(Portal portal) throws InterruptedException {
         boolean baseline = repository.countForPortal(portal.name()) == 0;
+        // Fetch outside the transaction: it can take minutes, and would hold a
+        // database connection open for nothing.
         List<JobPosting> jobs = client.fetchAll(portal);
 
+        // All or nothing. A half-saved first run would no longer count as a first run,
+        // and every job still missing would be reported as new.
+        transaction.executeWithoutResult(status -> save(portal, jobs, baseline));
+    }
+
+    private void save(Portal portal, List<JobPosting> jobs, boolean baseline) {
         int inserted = 0;
         int candidates = 0;
         for (JobPosting job : jobs) {
