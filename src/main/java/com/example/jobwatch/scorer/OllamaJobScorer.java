@@ -3,6 +3,7 @@ package com.example.jobwatch.scorer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import org.springframework.ai.chat.client.AdvisorParams;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +40,9 @@ public class OllamaJobScorer implements JobScorer {
                             Title: %s
                             Location: %s
                             """.formatted(job.portal(), job.title(), job.location()))
+                    // Ollama is given the JSON schema and can only produce matching JSON,
+                    // instead of "please reply in JSON" in the prompt, which small models ignore.
+                    .advisors(AdvisorParams.ENABLE_NATIVE_STRUCTURED_OUTPUT)
                     .call()
                     .entity(JobScore.class);
         } catch (RuntimeException e) {

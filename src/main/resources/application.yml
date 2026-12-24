@@ -37,7 +37,6 @@ spring:
           model: llama3.2:3b
           # 0 = as repeatable as possible, which is what we want for scoring.
           temperature: 0.0
-          format: json
 
 jobwatch:
   scorer:
