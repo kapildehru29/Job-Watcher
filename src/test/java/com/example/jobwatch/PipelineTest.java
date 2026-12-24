@@ -9,6 +9,12 @@ import java.util.Map;
 
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +36,9 @@ import com.example.jobwatch.messaging.Topics;
 import com.example.jobwatch.model.JobPosting;
 import com.example.jobwatch.persistence.JobRepository;
 import com.example.jobwatch.service.DiscoveryPublisher;
+import com.example.jobwatch.scorer.JobScore;
+import com.example.jobwatch.scorer.JobScorer;
+import com.example.jobwatch.scorer.SeniorityFit;
 import com.example.jobwatch.service.PollService;
 
 // Whole pipeline against throw-away Postgres and Kafka containers.
@@ -50,6 +59,10 @@ class PipelineTest {
     @MockitoBean
     PollService pollService;
 
+    // Fixed answer, so the test needs neither Ollama nor resume.md.
+    @MockitoBean
+    JobScorer scorer;
+
     @Autowired
     JobRepository repository;
     @Autowired
@@ -58,6 +71,13 @@ class PipelineTest {
     KafkaTemplate<String, String> template;
     @Autowired
     JdbcClient jdbc;
+
+    @BeforeEach
+    void fakeScorer() {
+        when(scorer.score(any())).thenReturn(
+                new JobScore(50, List.of("Java"), List.of("Kafka"), SeniorityFit.GOOD, "fake"));
+        when(scorer.modelName()).thenReturn("fake-model");
+    }
 
     @Test
     void newJobIsScoredAndNotifiedOnceEvenIfDeliveredTwice(CapturedOutput output) throws Exception {
@@ -76,6 +96,11 @@ class PipelineTest {
         Thread.sleep(2000);
 
         assertThat(output.getOut().split("NOTIFY score=", -1)).hasSize(2);
+        // Redelivery must not call the LLM a second time.
+        verify(scorer, times(1)).score(any());
+        // The structured answer is stored as JSONB and can be queried.
+        assertThat(jdbc.sql("SELECT details->>'seniorityFit' FROM job_scores WHERE job_id = :id")
+                .param("id", id).query(String.class).single()).isEqualTo("GOOD");
         assertThat(repository.findUnpublished()).isEmpty();
     }
 

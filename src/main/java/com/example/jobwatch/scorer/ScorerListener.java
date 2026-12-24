@@ -14,16 +14,20 @@ public class ScorerListener {
 
     private final ScoreRepository scores;
     private final JobEventPublisher publisher;
+    private final JobScorer scorer;
 
-    public ScorerListener(ScoreRepository scores, JobEventPublisher publisher) {
+    public ScorerListener(ScoreRepository scores, JobEventPublisher publisher, JobScorer scorer) {
+        this.scorer = scorer;
         this.scores = scores;
         this.publisher = publisher;
     }
 
     @KafkaListener(topics = Topics.DISCOVERED, groupId = "scorer")
     public void onDiscovered(JobDiscovered job) {
-        // Stub until Phase 3 replaces it with an LLM call.
-        scores.saveIfAbsent(job.jobId(), 50, "stub score");
+        // A redelivered message must not pay for a second (slow) LLM call.
+        if (!scores.exists(job.jobId())) {
+            scores.saveIfAbsent(job.jobId(), scorer.score(job), scorer.modelName());
+        }
 
         // Publish even if the score already existed: an earlier attempt may have
         // saved it and then failed before publishing.
