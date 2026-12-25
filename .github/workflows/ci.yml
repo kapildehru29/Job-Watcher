@@ -39,7 +39,7 @@ jobs:
       # Testcontainers starts Postgres and Kafka; Docker is preinstalled on the runner.
       # The Ollama eval test is skipped by default, so no LLM is needed in CI.
       - run: mvn --batch-mode verify
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: surefire-reports
