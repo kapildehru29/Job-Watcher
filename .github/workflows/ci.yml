@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -39,7 +39,7 @@ jobs:
       # Testcontainers starts Postgres and Kafka; Docker is preinstalled on the runner.
       # The Ollama eval test is skipped by default, so no LLM is needed in CI.
       - run: mvn --batch-mode verify
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: surefire-reports
@@ -54,17 +54,17 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
           cache: maven
-      - uses: github/codeql-action/init@v3
+      - uses: github/codeql-action/init@v4
         with:
           languages: java-kotlin
           build-mode: manual
       - run: mvn --batch-mode -DskipTests package
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
 
   dependency-review:
     name: Dependency vulnerability review
@@ -73,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Fails the PR if it adds a dependency with a known high-severity vulnerability.
-      - uses: actions/dependency-review-action@v4
+      - uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
 
@@ -85,6 +85,6 @@ jobs:
         with:
           fetch-depth: 0
       # Fails if a password or token was committed anywhere in the PR's history.
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,54 @@
+name: Dependency check
+
+# Warns when newer versions exist. It never fails the build and never opens pull
+# requests: you decide when to upgrade.
+on:
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 1"   # every Monday, 05:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  newer-versions:
+    name: Newer versions available?
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Even if this job itself breaks, it must not turn the PR red.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Spring Boot parent and our own version properties
+        continue-on-error: true
+        run: |
+          # Only the parent and spring-ai.version are ours to upgrade. Every other library
+          # version comes from the Spring Boot parent, so upgrading it moves them all.
+          mvn --batch-mode versions:display-parent-updates versions:display-property-updates \
+              -Dmaven.version.ignore='(?i).*(alpha|beta|[-.]m\d+|rc\d*|snapshot).*' \
+              | tee updates.txt || true
+          # Lines look like "  group:artifact ... 1.0 -> 2.0". Turn each into a warning.
+          grep -- ' -> ' updates.txt | sed 's/\.\.\.*/ /' | while read -r line; do
+            echo "::warning title=Newer Maven version available::$line"
+          done || true
+
+      - name: GitHub Actions used in this repo
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -rhoE 'uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@v[0-9]+' .github/workflows | sort -u | while read -r _ ref; do
+            action="${ref%@*}"; current="${ref#*@v}"
+            repo=$(echo "$action" | cut -d/ -f1-2)
+            latest=$(gh api "repos/$repo/releases/latest" --jq .tag_name 2>/dev/null | sed 's/^v//; s/\..*//') || true
+            if [ -n "$latest" ] && [ "$latest" -gt "$current" ] 2>/dev/null; then
+              echo "::warning title=Newer GitHub Action available::$action is at v$current, latest is v$latest"
+            fi
+          done || true
