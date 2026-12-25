@@ -16,7 +16,8 @@ class JobFilterTest {
             Duration.ofHours(1), 0, 1,
             new JobWatchProperties.Filter(
                     List.of("Bengaluru", "Remote"),
-                    List.of("intern", "manager")),
+                    List.of("intern", "manager"),
+                    3),
             List.of()));
 
     private static JobPosting job(String title, String location) {
@@ -53,5 +54,36 @@ class JobFilterTest {
     @Test
     void allowsMultiLocationPostings() {
         assertThat(filter.passes(job("Backend Engineer", "3 Locations"))).isTrue();
+    }
+
+    private static JobPosting postedOn(String postedOn) {
+        return new JobPosting("id", "Backend Engineer", "Pune", postedOn, "http://x");
+    }
+
+    @Test
+    void recentPostingsAreFresh() {
+        assertThat(filter.isFresh(postedOn("Posted Today"))).isTrue();
+        assertThat(filter.isFresh(postedOn("Posted Yesterday"))).isTrue();
+        assertThat(filter.isFresh(postedOn("Posted 3 Days Ago"))).isTrue();
+    }
+
+    @Test
+    void oldPostingsAreNotFresh() {
+        assertThat(filter.isFresh(postedOn("Posted 4 Days Ago"))).isFalse();
+        assertThat(filter.isFresh(postedOn("Posted 30+ Days Ago"))).isFalse();
+    }
+
+    @Test
+    void anAgeWeCannotReadIsKept() {
+        assertThat(filter.isFresh(postedOn(""))).isTrue();
+        assertThat(filter.isFresh(postedOn("sometime"))).isTrue();
+    }
+
+    @Test
+    void multiLocationListingsAreJudgedByTheirRealOffices() {
+        assertThat(filter.isMultiLocation("3 Locations")).isTrue();
+        assertThat(filter.isMultiLocation("Pune")).isFalse();
+        assertThat(filter.anyLocationAllowed(List.of("Pune, India", "Bengaluru, India"))).isTrue();
+        assertThat(filter.anyLocationAllowed(List.of("Pune, India"))).isFalse();
     }
 }

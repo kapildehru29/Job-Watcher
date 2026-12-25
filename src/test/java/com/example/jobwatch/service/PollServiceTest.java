@@ -1,6 +1,10 @@
 package com.example.jobwatch.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
@@ -27,8 +31,10 @@ import com.example.jobwatch.config.JobWatchProperties;
 import com.example.jobwatch.config.JobWatchProperties.Filter;
 import com.example.jobwatch.config.JobWatchProperties.Portal;
 import com.example.jobwatch.filter.JobFilter;
+import com.example.jobwatch.model.JobDetails;
 import com.example.jobwatch.model.JobPosting;
 import com.example.jobwatch.persistence.JobRepository;
+import com.example.jobwatch.resilience.PortalCircuitBreaker;
 import com.example.jobwatch.workday.WorkdayClient;
 import com.example.jobwatch.workday.WorkdayException;
 
@@ -63,6 +69,7 @@ class PollServiceTest {
     @BeforeEach
     void emptyTable() {
         jdbc.sql("DELETE FROM jobs").update();
+        jdbc.sql("DELETE FROM portal_health").update();
     }
 
     @Test
@@ -89,6 +96,9 @@ class PollServiceTest {
         service.poll();
         assertThat(statuses()).isEmpty();
 
+        // The failure opened the circuit breaker; pretend the hour has passed.
+        jdbc.sql("DELETE FROM portal_health").update();
+
         // So the next run is still a baseline, and nothing is reported as new.
         service.poll();
         assertThat(statuses()).containsExactly("1:BASELINE", "2:BASELINE");
@@ -105,11 +115,106 @@ class PollServiceTest {
         assertThat(statuses()).containsExactly("9:BASELINE");
     }
 
+    @Test
+    void firstRunScoresFreshCandidatesAndFetchesTheirDescription() throws Exception {
+        PollService service = bengaluruService();
+        JobPosting fresh = posted("2", "Bengaluru", "Posted Today");
+        JobPosting stale = posted("3", "Bengaluru", "Posted 30+ Days Ago");
+        when(client.fetchAll(acme)).thenReturn(List.of(fresh, stale));
+        when(client.fetchDetails(any(), any())).thenReturn(
+                new JobDetails("Needs Java", java.time.LocalDate.of(2026, 12, 23)));
+
+        service.poll();
+
+        // Even on the first run the fresh job is a candidate; the old one is only recorded.
+        assertThat(statuses()).containsExactly("2:NEW", "3:BASELINE");
+        verify(client, times(1)).fetchDetails(any(), any());
+        assertThat(jdbc.sql("SELECT description || '|' || posted_date FROM jobs WHERE external_id = '2'")
+                .query(String.class).single()).isEqualTo("Needs Java|2026-12-23");
+    }
+
+    @Test
+    void jobsOutsideBengaluruAreNotCandidates() throws Exception {
+        PollService service = bengaluruService();
+        when(client.fetchAll(acme)).thenReturn(List.of(posted("4", "Pune", "Posted Today")));
+
+        service.poll();
+
+        assertThat(jdbc.sql("SELECT passed_filter FROM jobs WHERE external_id = '4'")
+                .query(Boolean.class).single()).isFalse();
+    }
+
+    @Test
+    void multiLocationJobIsDroppedWhenNoOfficeIsInBengaluru() throws Exception {
+        PollService service = bengaluruService();
+        when(client.fetchAll(acme)).thenReturn(List.of(
+                posted("5", "2 Locations", "Posted Today"), posted("6", "3 Locations", "Posted Today")));
+        when(client.fetchDetails(any(), any()))
+                .thenReturn(new JobDetails("text", null, List.of("Pune, India", "Delhi, India")))
+                .thenReturn(new JobDetails("text", null, List.of("Pune, India", "Bengaluru, India")));
+
+        service.poll();
+
+        assertThat(jdbc.sql("SELECT external_id || ':' || passed_filter FROM jobs ORDER BY external_id")
+                .query(String.class).list()).containsExactly("5:false", "6:true");
+    }
+
+    @Test
+    void failedDescriptionFetchLeavesTheJobWaitingAndStopsHammeringThePortal() throws Exception {
+        PollService service = bengaluruService();
+        when(client.fetchAll(acme)).thenReturn(List.of(
+                posted("7", "Bengaluru", "Posted Today"), posted("8", "Bengaluru", "Posted Today")));
+        when(client.fetchDetails(any(), any())).thenReturn(new JobDetails(null, null));
+
+        service.poll();
+
+        // One failure, so the second job is not even tried this time. Both stay candidates.
+        verify(client, times(1)).fetchDetails(any(), any());
+        assertThat(jdbc.sql("SELECT count(*) FROM jobs WHERE passed_filter AND description IS NULL")
+                .query(Integer.class).single()).isEqualTo(2);
+    }
+
+    @Test
+    void portalWithAnOpenBreakerIsNotContactedAtAll() throws Exception {
+        breaker().recordFailure("acme", "blocked");
+
+        service(acme).poll();
+
+        verify(client, never()).fetchAll(any());
+    }
+
+    @Test
+    void aFailingPortalOpensItsBreakerSoTheNextPollLeavesItAlone() throws Exception {
+        PollService service = service(acme);
+        when(client.fetchAll(acme)).thenThrow(new WorkdayException("HTTP 429"));
+
+        service.poll();
+        service.poll();
+
+        verify(client, times(1)).fetchAll(acme);
+        assertThat(breaker().isOpen("acme")).isTrue();
+    }
+
+    private PortalCircuitBreaker breaker() {
+        return new PortalCircuitBreaker(jdbc, Duration.ofHours(1), 1, java.time.Clock.systemUTC());
+    }
+
+    private PollService bengaluruService() {
+        var properties = new JobWatchProperties(Duration.ofHours(1), 0, 1,
+                new Filter(List.of("Bengaluru"), List.of(), 3), List.of(acme));
+        return new PollService(properties, client, new JobFilter(properties), repository,
+                publisher, new TransactionTemplate(transactionManager), breaker());
+    }
+
+    private static JobPosting posted(String id, String location, String postedOn) {
+        return new JobPosting(id, "Engineer", location, postedOn, "http://x/" + id, "/job/" + id);
+    }
+
     private PollService service(Portal... portals) {
         var properties = new JobWatchProperties(Duration.ofHours(1), 0, 1,
-                new Filter(List.of(), List.of()), List.of(portals));
+                new Filter(List.of(), List.of(), 0), List.of(portals));
         return new PollService(properties, client, new JobFilter(properties), repository,
-                publisher, new TransactionTemplate(transactionManager));
+                publisher, new TransactionTemplate(transactionManager), breaker());
     }
 
     private List<String> statuses() {

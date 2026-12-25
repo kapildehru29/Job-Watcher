@@ -12,7 +12,7 @@ import com.example.jobwatch.messaging.JobDiscovered;
 // Checks the guard rails around the LLM answer. No LLM is called here.
 class OllamaJobScorerTest {
 
-    private static final JobDiscovered JOB = new JobDiscovered(1, "acme", "Backend Engineer", "Pune", "u");
+    private static final JobDiscovered JOB = new JobDiscovered(1, "acme", "Backend Engineer", "Pune", "u", null);
 
     @Test
     void validAnswerPassesAndNullListsBecomeEmpty() {
@@ -38,5 +38,21 @@ class OllamaJobScorerTest {
                 .isInstanceOf(ScoringException.class);
         assertThatThrownBy(() -> OllamaJobScorer.validate(null, JOB))
                 .isInstanceOf(ScoringException.class);
+    }
+
+    @Test
+    void aRamblingReasonIsCut() {
+        JobScore result = OllamaJobScorer.validate(
+                new JobScore(70, List.of(), List.of(), SeniorityFit.GOOD, "word ".repeat(200)), JOB);
+
+        assertThat(result.reason()).hasSize(300).endsWith("...");
+    }
+
+    @Test
+    void descriptionIsIncludedInThePromptWhenPresent() {
+        var withText = new JobDiscovered(1, "acme", "Engineer", "Pune", "u", "Needs Kafka");
+
+        assertThat(OllamaJobScorer.userPrompt(withText)).contains("Job description:").contains("Needs Kafka");
+        assertThat(OllamaJobScorer.userPrompt(JOB)).doesNotContain("Job description");
     }
 }

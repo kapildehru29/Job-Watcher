@@ -44,4 +44,26 @@ class JobRepositoryTest {
         assertThat(repository.insertIfNew("p1", job("7"), true, "BASELINE")).isTrue();
         assertThat(repository.insertIfNew("p2", job("7"), false, "BASELINE")).isTrue();
     }
+
+    @Autowired
+    org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
+    @Test
+    void jobWaitsForItsDescriptionButIsNotHeldBackForever() {
+        repository.insertIfNew("wait", job("1"), true, "NEW");
+        assertThat(repository.findUnpublished()).extracting("portal").doesNotContain("wait");
+        assertThat(repository.findMissingDescription()).extracting("portal").contains("wait");
+
+        repository.saveDetails(idOf("wait"), "Needs Java", null);
+        assertThat(repository.findUnpublished()).extracting("portal").contains("wait");
+
+        // A job with no description after a day is scored on its title alone.
+        repository.insertIfNew("old", job("2"), true, "NEW");
+        jdbc.sql("UPDATE jobs SET first_seen_at = now() - interval '2 days' WHERE portal = 'old'").update();
+        assertThat(repository.findUnpublished()).extracting("portal").contains("old");
+    }
+
+    private long idOf(String portal) {
+        return jdbc.sql("SELECT id FROM jobs WHERE portal = :p").param("p", portal).query(Long.class).single();
+    }
 }

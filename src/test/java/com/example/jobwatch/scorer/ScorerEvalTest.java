@@ -27,7 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 class ScorerEvalTest {
 
     private static final int APPLY_THRESHOLD = 60;
-    private static final String MODEL = System.getProperty("eval.model", "llama3.2:3b");
+    private static final String MODEL = System.getProperty("eval.model", "qwen3:4b");
 
     record Row(int id, String portal, String title, String location, Integer label, Integer llm,
             SeniorityFit fit, long millis, String error) {
@@ -43,7 +43,7 @@ class ScorerEvalTest {
         List<Row> rows = new ArrayList<>();
         for (JsonNode j : jobs) {
             var job = new JobDiscovered(j.get("id").asLong(), j.get("portal").asText(),
-                    j.get("title").asText(), j.get("location").asText(), "");
+                    j.get("title").asText(), j.get("location").asText(), "", null);
             Integer label = j.get("label").isNull() ? null : j.get("label").asInt();
             long start = System.currentTimeMillis();
             try {
@@ -68,7 +68,7 @@ class ScorerEvalTest {
         var api = OllamaApi.builder().baseUrl("http://localhost:11434")
                 .restClientBuilder(RestClient.builder().requestFactory(factory)).build();
         return OllamaChatModel.builder().ollamaApi(api)
-                .defaultOptions(OllamaChatOptions.builder().model(MODEL).temperature(0.0).disableThinking().build())
+                .defaultOptions(OllamaChatOptions.builder().model(MODEL).temperature(0.0).numCtx(6144).disableThinking().build())
                 .build();
     }
 

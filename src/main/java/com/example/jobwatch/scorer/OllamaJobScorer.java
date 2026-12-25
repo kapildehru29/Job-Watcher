@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import org.springframework.ai.chat.client.AdvisorParams;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -14,6 +15,9 @@ import com.example.jobwatch.messaging.JobDiscovered;
 
 @Component
 public class OllamaJobScorer implements JobScorer {
+
+    // Small models ramble; the board and Telegram messages need a short line.
+    private static final int MAX_REASON_CHARS = 300;
 
     private final ChatClient chat;
     private final String modelName;
@@ -35,11 +39,10 @@ public class OllamaJobScorer implements JobScorer {
         JobScore result;
         try {
             result = chat.prompt()
-                    .user("""
-                            Company: %s
-                            Title: %s
-                            Location: %s
-                            """.formatted(job.portal(), job.title(), job.location()))
+                    .user(userPrompt(job))
+                    // qwen3 "thinks" out loud before answering: slow, and not needed here.
+                    // These options are merged with the model settings from application.yml.
+                    .options(OllamaChatOptions.builder().disableThinking().build())
                     // Ollama is given the JSON schema and can only produce matching JSON,
                     // instead of "please reply in JSON" in the prompt, which small models ignore.
                     .advisors(AdvisorParams.ENABLE_NATIVE_STRUCTURED_OUTPUT)
@@ -50,6 +53,14 @@ public class OllamaJobScorer implements JobScorer {
             throw new ScoringException("LLM call failed for job " + job.jobId(), e);
         }
         return validate(result, job);
+    }
+
+    static String userPrompt(JobDiscovered job) {
+        String prompt = "Company: %s%nTitle: %s%nLocation: %s%n".formatted(job.portal(), job.title(), job.location());
+        if (job.description() == null || job.description().isBlank()) {
+            return prompt;
+        }
+        return prompt + "%nJob description:%n%s%n".formatted(job.description());
     }
 
     @Override
@@ -66,10 +77,12 @@ public class OllamaJobScorer implements JobScorer {
         if (r.score() < 0 || r.score() > 100) {
             throw new ScoringException("Score out of range for job " + job.jobId() + ": " + r.score());
         }
+        String reason = r.reason().length() > MAX_REASON_CHARS
+                ? r.reason().substring(0, MAX_REASON_CHARS - 3) + "..." : r.reason();
         return new JobScore(r.score(),
                 r.matchedSkills() == null ? java.util.List.of() : r.matchedSkills(),
                 r.missingSkills() == null ? java.util.List.of() : r.missingSkills(),
-                r.seniorityFit(), r.reason());
+                r.seniorityFit(), reason);
     }
 
     private static String readResume(Path path) {
@@ -89,15 +102,27 @@ public class OllamaJobScorer implements JobScorer {
                 %s
                 ---
 
-                You only see the company, job title and location, not the full description.
-                Infer the likely requirements from the title, and be conservative.
+                You see the company, job title and location, and usually the job description.
+                Judge the fit from the description's requirements: required skills, years of
+                experience and level. If there is no description, infer from the title and be
+                conservative. List only skills that appear in the job, and never list a skill
+                as missing if the resume already has it.
+
+                The candidate has about 2.5 years of experience and is looking for backend work
+                (Java, Spring Boot, microservices, middleware, platform or integration engineering).
+                The experience a job asks for is the strongest signal:
+                - Asks for 0-4 years, or gives no number for an engineer role: it fits.
+                - Asks for 5 years: a stretch, score at most 45.
+                - Asks for 6 or more years, or is a lead, principal, staff, architect or manager role:
+                  score below 25 and set seniorityFit to TOO_SENIOR.
+                - Asks for 0-1 years, a graduate or an intern: set seniorityFit to TOO_JUNIOR.
 
                 Scoring guide:
-                - 80-100: backend/Java/Spring role at a level the candidate (about 2.5 years of experience) can get.
-                - 50-79: related engineering role, or a partly matching stack or level.
+                - 80-100: backend/Java/Spring role that asks for experience the candidate has.
+                - 50-79: related engineering role, or a partly matching stack.
                 - 20-49: weak match, such as a different specialty (mainframe, front-end only, data science).
-                - 0-19: not an engineering job, or far too senior (director, VP, principal, architect, 10+ years).
-                Set seniorityFit to TOO_SENIOR for lead, principal, staff, manager and above.
+                - 0-19: not an engineering job, or far too senior.
+                Keep reason to one sentence of at most 25 words.
                 """.formatted(resume);
     }
 }

@@ -1,6 +1,9 @@
 package com.example.jobwatch.service;
 
+import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,8 +14,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.example.jobwatch.config.JobWatchProperties;
 import com.example.jobwatch.config.JobWatchProperties.Portal;
 import com.example.jobwatch.filter.JobFilter;
+import com.example.jobwatch.model.JobDetails;
 import com.example.jobwatch.model.JobPosting;
 import com.example.jobwatch.persistence.JobRepository;
+import com.example.jobwatch.resilience.PortalCircuitBreaker;
 import com.example.jobwatch.workday.WorkdayClient;
 
 @Service
@@ -26,10 +31,13 @@ public class PollService {
     private final JobRepository repository;
     private final DiscoveryPublisher discoveryPublisher;
     private final TransactionTemplate transaction;
+    private final PortalCircuitBreaker breaker;
 
     public PollService(JobWatchProperties properties, WorkdayClient client,
                        JobFilter filter, JobRepository repository,
-                       DiscoveryPublisher discoveryPublisher, TransactionTemplate transaction) {
+                       DiscoveryPublisher discoveryPublisher, TransactionTemplate transaction,
+                       PortalCircuitBreaker breaker) {
+        this.breaker = breaker;
         this.properties = properties;
         this.client = client;
         this.filter = filter;
@@ -41,15 +49,29 @@ public class PollService {
     @Scheduled(initialDelay = 0, fixedDelayString = "${jobwatch.poll-interval}")
     public void poll() {
         for (Portal portal : properties.portals()) {
+            if (breaker.isOpen(portal.name())) {
+                log.info("[{}] skipped: circuit breaker is open", portal.name());
+                continue;
+            }
             try {
                 pollPortal(portal);
+                breaker.recordSuccess(portal.name());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 log.info("Polling interrupted, stopping this run");
                 return;
             } catch (Exception e) {
                 log.error("[{}] Poll failed", portal.name(), e);
+                breaker.recordFailure(portal.name(), String.valueOf(e.getMessage()));
             }
+        }
+        try {
+            fillMissingDescriptions();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        } catch (Exception e) {
+            log.error("Fetching descriptions failed, will retry on the next poll", e);
         }
         try {
             discoveryPublisher.publishPending();
@@ -69,19 +91,65 @@ public class PollService {
         transaction.executeWithoutResult(status -> save(portal, jobs, baseline));
     }
 
+    // Candidates are saved first, without text. This step then fetches each description,
+    // outside any transaction, and retries on the next poll if Workday refuses. After one
+    // failure a portal is left alone until the next poll, so a block does not get hammered.
+    private void fillMissingDescriptions() throws InterruptedException {
+        Set<String> failedPortals = new HashSet<>();
+        boolean first = true;
+        for (JobRepository.Pending pending : repository.findMissingDescription()) {
+            Portal portal = properties.portals().stream()
+                    .filter(p -> p.name().equals(pending.portal())).findFirst().orElse(null);
+            if (portal == null || failedPortals.contains(portal.name()) || breaker.isOpen(portal.name())) {
+                continue;
+            }
+            if (!first) {
+                client.pauseBetweenDetails();
+            }
+            first = false;
+
+            var job = new JobPosting("", pending.title(), pending.location(), "", pending.url(),
+                    portal.externalPathOf(pending.url()));
+            JobDetails details = client.fetchDetails(portal, job);
+            if (details.description() == null) {
+                failedPortals.add(portal.name());
+                breaker.recordFailure(portal.name(), "no job description returned for " + pending.url());
+                continue;
+            }
+            // "3 Locations" says nothing about where; the detail API lists the offices.
+            if (filter.isMultiLocation(pending.location()) && !details.locations().isEmpty()
+                    && !filter.anyLocationAllowed(details.locations())) {
+                repository.reject(pending.id());
+                continue;
+            }
+            repository.saveDetails(pending.id(), details.description(), details.postedDate());
+        }
+    }
+
+    // From "Posted 3 Days Ago". The exact date from the detail API replaces it later.
+    private static LocalDate estimatedPostedDate(JobPosting job) {
+        Integer age = JobFilter.ageInDays(job);
+        return age == null ? null : LocalDate.now().minusDays(age);
+    }
+
+    private boolean isCandidate(JobPosting job) {
+        return filter.passes(job) && filter.isFresh(job);
+    }
+
     private void save(Portal portal, List<JobPosting> jobs, boolean baseline) {
         int inserted = 0;
         int candidates = 0;
         for (JobPosting job : jobs) {
-            boolean passed = filter.passes(job);
-            String status = baseline ? "BASELINE" : "NEW";
+            boolean passed = isCandidate(job);
+            // The first run only skips old jobs. Fresh candidates are scored from the start.
+            String status = baseline && !passed ? "BASELINE" : "NEW";
 
-            if (!repository.insertIfNew(portal.name(), job, passed, status)) {
+            if (!repository.insertIfNew(portal.name(), job, passed, status, null, estimatedPostedDate(job))) {
                 continue;
             }
             inserted++;
 
-            if (!baseline && passed) {
+            if (passed) {
                 candidates++;
                 log.info("NEW CANDIDATE [{}] {} | {} | {} | {}", portal.name(),
                         job.title(), job.location(), job.postedOn(), job.url());

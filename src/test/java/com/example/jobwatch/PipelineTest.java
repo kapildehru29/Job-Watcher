@@ -82,7 +82,8 @@ class PipelineTest {
     @Test
     void newJobIsScoredAndNotifiedOnceEvenIfDeliveredTwice(CapturedOutput output) throws Exception {
         repository.insertIfNew("acme",
-                new JobPosting("1", "Backend Engineer", "Pune", "today", "http://x/1"), true, "NEW");
+                new JobPosting("1", "Backend Engineer", "Pune", "today", "http://x/1"), true, "NEW",
+                "Needs Java and Spring", java.time.LocalDate.now());
         long id = jdbc.sql("SELECT id FROM jobs WHERE external_id = '1'").query(Long.class).single();
 
         discoveryPublisher.publishPending();
@@ -98,6 +99,12 @@ class PipelineTest {
         assertThat(output.getOut().split("NOTIFY score=", -1)).hasSize(2);
         // Redelivery must not call the LLM a second time.
         verify(scorer, times(1)).score(any());
+        // The description fetched by the poller reaches the scorer through Kafka.
+        verify(scorer).score(org.mockito.ArgumentMatchers.argThat(
+                j -> "Needs Java and Spring".equals(j.description())));
+        // And the job shows up on the board with its apply link.
+        assertThat(jdbc.sql("SELECT count(*) FROM job_board WHERE apply_link = 'http://x/1'")
+                .query(Integer.class).single()).isEqualTo(1);
         // The structured answer is stored as JSONB and can be queried.
         assertThat(jdbc.sql("SELECT details->>'seniorityFit' FROM job_scores WHERE job_id = :id")
                 .param("id", id).query(String.class).single()).isEqualTo("GOOD");

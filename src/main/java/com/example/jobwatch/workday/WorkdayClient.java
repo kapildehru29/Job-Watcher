@@ -6,6 +6,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,9 +17,11 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.HtmlUtils;
 
 import com.example.jobwatch.config.JobWatchProperties;
 import com.example.jobwatch.config.JobWatchProperties.Portal;
+import com.example.jobwatch.model.JobDetails;
 import com.example.jobwatch.model.JobPosting;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -29,6 +33,8 @@ public class WorkdayClient {
     private static final int PAGE_SIZE = 20;
     private static final int MAX_ATTEMPTS = 4;
     private static final long BASE_BACKOFFS_MS = 1000;
+    // HTTP 429 means "slow down", so wait much longer than for a server error: 5s, 10s, 20s.
+    private static final long RATE_LIMIT_BACKOFF_MS = 5000;
     private static final String USER_AGENT = "JobWatch/1.0 (personal job alert script)";
 
     private final JobWatchProperties properties;
@@ -117,7 +123,69 @@ public class WorkdayClient {
                 node.path("title").asText(),
                 node.path("locationsText").asText(),
                 node.path("postedOn").asText(),
-                portal.publicJobUrl(externalPath));
+                portal.publicJobUrl(externalPath),
+                externalPath);
+    }
+
+    // ---- Job detail ----
+
+    private static final int MAX_DESCRIPTION_CHARS = 5000;
+
+    // One extra request per job. Returns empty details (never throws for a bad
+    // response) so a missing description cannot stop the job from being scored on its title.
+    public JobDetails fetchDetails(Portal portal, JobPosting job) throws InterruptedException {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(portal.detailApiUrl(job.externalPath())))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Accept", "application/json")
+                    .header("User-Agent", USER_AGENT)
+                    .GET()
+                    .build();
+            JsonNode info = mapper.readTree(send(request)).path("jobPostingInfo");
+            List<String> locations = new ArrayList<>();
+            if (!info.path("location").asText("").isBlank()) {
+                locations.add(info.path("location").asText());
+            }
+            info.path("additionalLocations").forEach(node -> locations.add(node.asText()));
+            return new JobDetails(
+                    htmlToText(info.path("jobDescription").asText("")),
+                    parseDate(info.path("startDate").asText("")),
+                    locations);
+        } catch (WorkdayException | JsonProcessingException e) {
+            log.warn("[{}] no description for '{}': {}", portal.name(), job.title(), e.getMessage());
+            return new JobDetails(null, null, List.of());
+        }
+    }
+
+    static String htmlToText(String html) {
+        String text = html
+                .replaceAll("(?i)<\\s*(br|/p|/li|/h[1-6]|/div)\\s*/?>", "\n")
+                .replaceAll("(?i)<\\s*li[^>]*>", "- ")
+                .replaceAll("<[^>]+>", " ");
+        text = HtmlUtils.htmlUnescape(text)
+                .replace('\u00a0', ' ')
+                .replaceAll("[ \\t]+", " ")
+                .replaceAll("\\s*\\n\\s*", "\n")
+                .strip();
+        if (text.isEmpty()) {
+            return null;
+        }
+        return text.length() > MAX_DESCRIPTION_CHARS ? text.substring(0, MAX_DESCRIPTION_CHARS) : text;
+    }
+
+    private static LocalDate parseDate(String value) {
+        try {
+            return value.isBlank() ? null : LocalDate.parse(value);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    // Detail requests are rate-limited harder than list requests (eBay allowed about four
+    // in a row at the normal pace), so they are spaced at twice the usual delay.
+    public void pauseBetweenDetails() throws InterruptedException {
+        politeDelay();
+        politeDelay();
     }
 
     // ---- HTTP request ----
@@ -147,6 +215,7 @@ public class WorkdayClient {
         for (int attempt = 1; ; attempt++) {
             String failure;
             IOException cause = null;
+            boolean rateLimited = false;
             try {
                 HttpResponse<String> response =
                         http.send(request, HttpResponse.BodyHandlers.ofString());
@@ -155,6 +224,7 @@ public class WorkdayClient {
                     return response.body();
                 }
                 failure = "HTTP " + status + " from " + request.uri();
+                rateLimited = status == 429;
                 if (status != 429 && status < 500) {
                     throw new WorkdayException(failure);
                 }
@@ -166,7 +236,7 @@ public class WorkdayClient {
             if (attempt == MAX_ATTEMPTS) {
                 throw new WorkdayException("Gave up after " + MAX_ATTEMPTS + " attempts. " + failure, cause);
             }
-            long backoff = BASE_BACKOFFS_MS * (1L << (attempt - 1))
+            long backoff = (rateLimited ? RATE_LIMIT_BACKOFF_MS : BASE_BACKOFFS_MS) * (1L << (attempt - 1))
                     + ThreadLocalRandom.current().nextLong(500);
             log.warn("{} (attempt {}), retrying in {} ms", failure, attempt, backoff);
             Thread.sleep(backoff);
