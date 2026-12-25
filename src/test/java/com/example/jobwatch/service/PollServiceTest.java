@@ -68,6 +68,7 @@ class PollServiceTest {
 
     @BeforeEach
     void emptyTable() {
+        when(client.type()).thenReturn("workday");
         jdbc.sql("DELETE FROM jobs").update();
         jdbc.sql("DELETE FROM portal_health").update();
     }
@@ -175,6 +176,35 @@ class PollServiceTest {
     }
 
     @Test
+    void jobsThatArriveWithTheirTextAreStoredWithoutADetailRequest() throws Exception {
+        PollService service = bengaluruService();
+        var withText = new JobPosting("10", "Engineer", "Bengaluru", "", "http://x/10", "",
+                "Needs Java", java.time.LocalDate.now());
+        var elsewhere = new JobPosting("11", "Engineer", "Pune", "", "http://x/11", "",
+                "Needs Go", java.time.LocalDate.now());
+        when(client.fetchAll(acme)).thenReturn(List.of(withText, elsewhere));
+
+        service.poll();
+
+        verify(client, never()).fetchDetails(any(), any());
+        assertThat(jdbc.sql("SELECT external_id || ':' || coalesce(description, '-') || ':' || posted_date FROM jobs ORDER BY external_id")
+                .query(String.class).list())
+                .containsExactly("10:Needs Java:" + java.time.LocalDate.now(), "11:-:" + java.time.LocalDate.now());
+    }
+
+    @Test
+    void portalWithAnUnknownTypeFailsAloneAndOpensItsBreaker() throws Exception {
+        var odd = new Portal("odd", "taleo", null, null, null, null, List.of());
+        PollService service = service(odd, acme);
+        when(client.fetchAll(acme)).thenReturn(List.of(job("1", "Engineer")));
+
+        service.poll();
+
+        assertThat(statuses()).containsExactly("1:BASELINE");
+        assertThat(breaker().isOpen("odd")).isTrue();
+    }
+
+    @Test
     void portalWithAnOpenBreakerIsNotContactedAtAll() throws Exception {
         breaker().recordFailure("acme", "blocked");
 
@@ -202,7 +232,7 @@ class PollServiceTest {
     private PollService bengaluruService() {
         var properties = new JobWatchProperties(Duration.ofHours(1), 0, 1,
                 new Filter(List.of("Bengaluru"), List.of(), 3), List.of(acme));
-        return new PollService(properties, client, new JobFilter(properties), repository,
+        return new PollService(properties, List.of(client), new JobFilter(properties), repository,
                 publisher, new TransactionTemplate(transactionManager), breaker());
     }
 
@@ -213,7 +243,7 @@ class PollServiceTest {
     private PollService service(Portal... portals) {
         var properties = new JobWatchProperties(Duration.ofHours(1), 0, 1,
                 new Filter(List.of(), List.of(), 0), List.of(portals));
-        return new PollService(properties, client, new JobFilter(properties), repository,
+        return new PollService(properties, List.of(client), new JobFilter(properties), repository,
                 publisher, new TransactionTemplate(transactionManager), breaker());
     }
 
@@ -224,7 +254,7 @@ class PollServiceTest {
     }
 
     private static Portal portal(String name) {
-        return new Portal(name, "http://unused", "t", "s", List.of(""));
+        return new Portal(name, null, "http://unused", "t", "s", null, List.of(""));
     }
 
     private static JobPosting job(String id, String title) {

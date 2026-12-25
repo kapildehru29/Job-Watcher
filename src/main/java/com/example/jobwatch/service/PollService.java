@@ -3,7 +3,10 @@ package com.example.jobwatch.service;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,7 +21,7 @@ import com.example.jobwatch.model.JobDetails;
 import com.example.jobwatch.model.JobPosting;
 import com.example.jobwatch.persistence.JobRepository;
 import com.example.jobwatch.resilience.PortalCircuitBreaker;
-import com.example.jobwatch.workday.WorkdayClient;
+import com.example.jobwatch.source.JobSource;
 
 @Service
 public class PollService {
@@ -26,20 +29,20 @@ public class PollService {
     private static final Logger log = LoggerFactory.getLogger(PollService.class);
 
     private final JobWatchProperties properties;
-    private final WorkdayClient client;
+    private final Map<String, JobSource> sources;
     private final JobFilter filter;
     private final JobRepository repository;
     private final DiscoveryPublisher discoveryPublisher;
     private final TransactionTemplate transaction;
     private final PortalCircuitBreaker breaker;
 
-    public PollService(JobWatchProperties properties, WorkdayClient client,
+    public PollService(JobWatchProperties properties, List<JobSource> sources,
                        JobFilter filter, JobRepository repository,
                        DiscoveryPublisher discoveryPublisher, TransactionTemplate transaction,
                        PortalCircuitBreaker breaker) {
         this.breaker = breaker;
         this.properties = properties;
-        this.client = client;
+        this.sources = sources.stream().collect(Collectors.toMap(JobSource::type, Function.identity()));
         this.filter = filter;
         this.repository = repository;
         this.discoveryPublisher = discoveryPublisher;
@@ -84,11 +87,19 @@ public class PollService {
         boolean baseline = repository.countForPortal(portal.name()) == 0;
         // Fetch outside the transaction: it can take minutes, and would hold a
         // database connection open for nothing.
-        List<JobPosting> jobs = client.fetchAll(portal);
+        List<JobPosting> jobs = sourceFor(portal).fetchAll(portal);
 
         // All or nothing. A half-saved first run would no longer count as a first run,
         // and every job still missing would be reported as new.
         transaction.executeWithoutResult(status -> save(portal, jobs, baseline));
+    }
+
+    private JobSource sourceFor(Portal portal) {
+        JobSource source = sources.get(portal.type());
+        if (source == null) {
+            throw new IllegalStateException("Portal " + portal.name() + " has unknown type '" + portal.type() + "'");
+        }
+        return source;
     }
 
     // Candidates are saved first, without text. This step then fetches each description,
@@ -103,14 +114,15 @@ public class PollService {
             if (portal == null || failedPortals.contains(portal.name()) || breaker.isOpen(portal.name())) {
                 continue;
             }
+            JobSource source = sourceFor(portal);
             if (!first) {
-                client.pauseBetweenDetails();
+                source.pauseBetweenDetails();
             }
             first = false;
 
             var job = new JobPosting("", pending.title(), pending.location(), "", pending.url(),
                     portal.externalPathOf(pending.url()));
-            JobDetails details = client.fetchDetails(portal, job);
+            JobDetails details = source.fetchDetails(portal, job);
             if (details.description() == null) {
                 failedPortals.add(portal.name());
                 breaker.recordFailure(portal.name(), "no job description returned for " + pending.url());
@@ -128,6 +140,9 @@ public class PollService {
 
     // From "Posted 3 Days Ago". The exact date from the detail API replaces it later.
     private static LocalDate estimatedPostedDate(JobPosting job) {
+        if (job.postedDate() != null) {
+            return job.postedDate();
+        }
         Integer age = JobFilter.ageInDays(job);
         return age == null ? null : LocalDate.now().minusDays(age);
     }
@@ -144,7 +159,8 @@ public class PollService {
             // The first run only skips old jobs. Fresh candidates are scored from the start.
             String status = baseline && !passed ? "BASELINE" : "NEW";
 
-            if (!repository.insertIfNew(portal.name(), job, passed, status, null, estimatedPostedDate(job))) {
+            if (!repository.insertIfNew(portal.name(), job, passed, status,
+                    passed ? job.description() : null, estimatedPostedDate(job))) {
                 continue;
             }
             inserted++;

@@ -86,4 +86,15 @@ class JobFilterTest {
         assertThat(filter.anyLocationAllowed(List.of("Pune, India", "Bengaluru, India"))).isTrue();
         assertThat(filter.anyLocationAllowed(List.of("Pune, India"))).isFalse();
     }
+
+    @Test
+    void usesTheExactPostedDateWhenTheSourceGivesOne() {
+        var fresh = new JobPosting("1", "Engineer", "Bengaluru", "", "http://x", "", "text",
+                java.time.LocalDate.now().minusDays(2));
+        var old = new JobPosting("2", "Engineer", "Bengaluru", "", "http://x", "", "text",
+                java.time.LocalDate.now().minusDays(10));
+
+        assertThat(filter.isFresh(fresh)).isTrue();
+        assertThat(filter.isFresh(old)).isFalse();
+    }
 }

@@ -17,18 +17,19 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.web.util.HtmlUtils;
 
 import com.example.jobwatch.config.JobWatchProperties;
 import com.example.jobwatch.config.JobWatchProperties.Portal;
 import com.example.jobwatch.model.JobDetails;
 import com.example.jobwatch.model.JobPosting;
+import com.example.jobwatch.source.HtmlText;
+import com.example.jobwatch.source.JobSource;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
-public class WorkdayClient {
+public class WorkdayClient implements JobSource {
     private static final Logger log = LoggerFactory.getLogger(WorkdayClient.class);
     private static final int PAGE_SIZE = 20;
     private static final int MAX_ATTEMPTS = 4;
@@ -47,8 +48,14 @@ public class WorkdayClient {
         this.properties = properties;
     }
 
+    @Override
+    public String type() {
+        return "workday";
+    }
+
     // --- Pagination ---
 
+    @Override
     public List<JobPosting> fetchAll(Portal portal) throws InterruptedException {
         // Keyed by externalId, so a job matching several searches is kept once.
         Map<String, JobPosting> jobs = new LinkedHashMap<>();
@@ -129,10 +136,9 @@ public class WorkdayClient {
 
     // ---- Job detail ----
 
-    private static final int MAX_DESCRIPTION_CHARS = 5000;
-
     // One extra request per job. Returns empty details (never throws for a bad
     // response) so a missing description cannot stop the job from being scored on its title.
+    @Override
     public JobDetails fetchDetails(Portal portal, JobPosting job) throws InterruptedException {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(portal.detailApiUrl(job.externalPath())))
@@ -158,19 +164,7 @@ public class WorkdayClient {
     }
 
     static String htmlToText(String html) {
-        String text = html
-                .replaceAll("(?i)<\\s*(br|/p|/li|/h[1-6]|/div)\\s*/?>", "\n")
-                .replaceAll("(?i)<\\s*li[^>]*>", "- ")
-                .replaceAll("<[^>]+>", " ");
-        text = HtmlUtils.htmlUnescape(text)
-                .replace('\u00a0', ' ')
-                .replaceAll("[ \\t]+", " ")
-                .replaceAll("\\s*\\n\\s*", "\n")
-                .strip();
-        if (text.isEmpty()) {
-            return null;
-        }
-        return text.length() > MAX_DESCRIPTION_CHARS ? text.substring(0, MAX_DESCRIPTION_CHARS) : text;
+        return HtmlText.toText(html);
     }
 
     private static LocalDate parseDate(String value) {
@@ -183,6 +177,7 @@ public class WorkdayClient {
 
     // Detail requests are rate-limited harder than list requests (eBay allowed about four
     // in a row at the normal pace), so they are spaced at twice the usual delay.
+    @Override
     public void pauseBetweenDetails() throws InterruptedException {
         politeDelay();
         politeDelay();

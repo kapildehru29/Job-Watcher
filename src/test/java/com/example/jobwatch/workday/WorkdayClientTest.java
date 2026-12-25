@@ -163,6 +163,6 @@ class WorkdayClientTest {
 
     private Portal portal(String... searchTexts) {
         String host = "http://127.0.0.1:" + server.getAddress().getPort();
-        return new Portal("test", host, "tenant", "site", List.of(searchTexts));
+        return new Portal("test", null, host, "tenant", "site", null, List.of(searchTexts));
     }
 }

@@ -63,6 +63,10 @@ class PipelineTest {
     @MockitoBean
     JobScorer scorer;
 
+    // Mocked so the test never calls the real Telegram.
+    @MockitoBean
+    com.example.jobwatch.notifier.TelegramClient telegram;
+
     @Autowired
     JobRepository repository;
     @Autowired
@@ -75,8 +79,9 @@ class PipelineTest {
     @BeforeEach
     void fakeScorer() {
         when(scorer.score(any())).thenReturn(
-                new JobScore(50, List.of("Java"), List.of("Kafka"), SeniorityFit.GOOD, "fake"));
+                new JobScore(85, List.of("Java"), List.of("Kafka"), SeniorityFit.GOOD, "fake"));
         when(scorer.modelName()).thenReturn("fake-model");
+        when(telegram.configured()).thenReturn(true);
     }
 
     @Test
@@ -87,7 +92,8 @@ class PipelineTest {
         long id = jdbc.sql("SELECT id FROM jobs WHERE external_id = '1'").query(Long.class).single();
 
         discoveryPublisher.publishPending();
-        waitUntil(() -> output.getOut().contains("NOTIFY score=50"));
+        waitUntil(() -> !org.mockito.Mockito.mockingDetails(telegram).getInvocations().stream()
+                .filter(i -> i.getMethod().getName().equals("send")).toList().isEmpty());
 
         // Same message again, as Kafka may do after a crash.
         template.send(Topics.DISCOVERED, "" + id, """
@@ -96,7 +102,8 @@ class PipelineTest {
         waitUntil(() -> records(Topics.SCORED).size() == 2);
         Thread.sleep(2000);
 
-        assertThat(output.getOut().split("NOTIFY score=", -1)).hasSize(2);
+        // Exactly one Telegram message, although the job was delivered twice.
+        verify(telegram, times(1)).send(org.mockito.ArgumentMatchers.contains("85/100  Backend Engineer"));
         // Redelivery must not call the LLM a second time.
         verify(scorer, times(1)).score(any());
         // The description fetched by the poller reaches the scorer through Kafka.
