@@ -85,6 +85,6 @@ jobs:
         with:
           fetch-depth: 0
       # Fails if a password or token was committed anywhere in the PR's history.
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
