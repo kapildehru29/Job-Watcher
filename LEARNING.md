@@ -222,3 +222,53 @@ Run the tests with `mvn verify` (Docker must be running).
 
 ### Reading order for the code
 `PollService` → `WorkdayClient` → `JobRepository` → `DiscoveryPublisher` → `KafkaConfig` → `ScorerListener` → `NotifierListener` → `PipelineTest`
+
+---
+
+## System design concepts in this project (interview cheat sheet)
+
+Each one: what it is, where it is in the code, and a one-line answer you can say out loud.
+
+1. **Circuit breaker** — `resilience/PortalCircuitBreaker`.
+   States: CLOSED (normal), OPEN (portal failed: no requests for 1 hour), HALF-OPEN (hour is up: one trial
+   request; success closes it, failure re-opens it). Why: retrying a portal that is blocking us (Cloudflare
+   challenge, HTTP 429) makes it worse and wastes time. The state is stored in Postgres (`portal_health`), so a
+   restart does not forget it. *"Retries handle a blip; a circuit breaker handles an outage. It stops us
+   hammering a dependency that is already unhealthy and gives it time to recover."*
+
+2. **Retry with exponential backoff and jitter** — `WorkdayClient.send`.
+   1s, 2s, 4s plus random jitter, only for 429/5xx/IO errors; other 4xx fail fast. Jitter stops many clients
+   retrying at the same moment. Retries and the breaker work together: retries inside a request, breaker across polls.
+
+3. **Bulkhead / failure isolation** — `PollService.poll`, one portal per try/catch and one breaker per portal.
+   One broken portal cannot stop the others.
+
+4. **Idempotency + at-least-once delivery** — `ON CONFLICT DO NOTHING` on `(portal, external_id)` and on
+   `job_scores.job_id`; the scorer skips jobs it has already scored. Kafka may deliver a message twice, so
+   consumers must be safe to run twice. *"Exactly-once is mostly at-least-once plus idempotent consumers."*
+
+5. **Transactional outbox idea** — `jobs.published_at` + `DiscoveryPublisher`.
+   The job row is saved first, then published to Kafka, then marked published. If Kafka is down the job is not
+   lost, it is sent on the next poll. This avoids the dual-write problem (DB and Kafka cannot be in one transaction).
+
+6. **Dead-letter queue** — `KafkaConfig`: retries after 1s, 2s, 4s, then `jobs.discovered.dlt`.
+   A poison message cannot block the topic forever, and nothing is silently dropped.
+
+7. **Decoupling with a message queue** — poller, scorer and notifier talk only through Kafka topics.
+   The LLM is slow (about 15 seconds per job) and the portals are rate-limited; the queue absorbs the mismatch
+   (backpressure) and lets each stage fail and restart on its own.
+
+8. **Rate limiting / being a polite client** — `request-delay-ms`, a descriptive User-Agent, only fetching
+   descriptions for new, fresh, matching jobs (filter early, expensive work last).
+
+9. **Timeouts everywhere** — HTTP connect/read timeouts, Ollama read timeout, Kafka producer timeouts.
+   A call without a timeout can hang a thread forever.
+
+10. **Graceful degradation** — if a description cannot be fetched the job waits, and after a day it is scored on
+    its title alone instead of never. A bad LLM answer is rejected and retried, then dead-lettered.
+
+11. **Treat LLM output as untrusted input** — `OllamaJobScorer.validate`: range checks, required fields,
+    structured output constrained by a JSON schema. Evaluate it with labelled data (`ScorerEvalTest`).
+
+12. **Data model choices** — Postgres for the relational parts, JSONB for the flexible LLM answer, a view
+    (`job_board`) as the read model, Flyway for versioned schema changes.
