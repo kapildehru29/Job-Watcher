@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import com.example.jobwatch.config.JobWatchProperties;
 import com.example.jobwatch.config.JobWatchProperties.Portal;
+import com.example.jobwatch.model.JobDetails;
 import com.example.jobwatch.model.JobPosting;
 import com.sun.net.httpserver.HttpServer;
 
@@ -114,6 +115,39 @@ class WorkdayClientTest {
 
         assertThatThrownBy(() -> client(5).fetchAll(portal("")))
                 .isInstanceOf(WorkdayException.class);
+    }
+
+    @Test
+    void readsDescriptionAndPostingDateFromTheDetailApi() throws Exception {
+        responder = request -> new Reply(200, """
+                {"jobPostingInfo": {"startDate": "2026-12-23", "location": "Pune, India",
+                 "additionalLocations": ["Bengaluru, India"],
+                 "jobDescription": "<p>Build <b>Java</b> services &amp; APIs</p><ul><li>Spring Boot</li></ul>"}}
+                """);
+
+        JobDetails details = client(5).fetchDetails(portal(""), jobWithPath("/job/1"));
+
+        assertThat(details.description()).contains("Build Java services & APIs").contains("- Spring Boot");
+        assertThat(details.postedDate()).isEqualTo(java.time.LocalDate.of(2026, 12, 23));
+        assertThat(details.locations()).containsExactly("Pune, India", "Bengaluru, India");
+    }
+
+    @Test
+    void aFailedDetailRequestGivesEmptyDetailsInsteadOfAnError() throws Exception {
+        responder = request -> new Reply(404, "");
+        assertThat(client(5).fetchDetails(portal(""), jobWithPath("/job/1")).description()).isNull();
+
+        responder = request -> new Reply(200, "<html>Security Check</html>");
+        assertThat(client(5).fetchDetails(portal(""), jobWithPath("/job/1")).description()).isNull();
+    }
+
+    @Test
+    void longDescriptionsAreCut() {
+        assertThat(WorkdayClient.htmlToText("<p>" + "word ".repeat(5000) + "</p>")).hasSize(5000);
+    }
+
+    private static JobPosting jobWithPath(String path) {
+        return new JobPosting("1", "Engineer", "Pune", "today", "http://x" + path, path);
     }
 
     private static Reply page(int total, String id) {

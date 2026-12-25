@@ -27,7 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 class ScorerEvalTest {
 
     private static final int APPLY_THRESHOLD = 60;
-    private static final String MODEL = System.getProperty("eval.model", "llama3.2:3b");
+    private static final String MODEL = System.getProperty("eval.model", "qwen3:4b");
 
     record Row(int id, String portal, String title, String location, Integer label, Integer llm,
             SeniorityFit fit, long millis, String error) {
@@ -43,7 +43,7 @@ class ScorerEvalTest {
         List<Row> rows = new ArrayList<>();
         for (JsonNode j : jobs) {
             var job = new JobDiscovered(j.get("id").asLong(), j.get("portal").asText(),
-                    j.get("title").asText(), j.get("location").asText(), "");
+                    j.get("title").asText(), j.get("location").asText(), "", null);
             Integer label = j.get("label").isNull() ? null : j.get("label").asInt();
             long start = System.currentTimeMillis();
             try {
@@ -68,7 +68,7 @@ class ScorerEvalTest {
         var api = OllamaApi.builder().baseUrl("http://localhost:11434")
                 .restClientBuilder(RestClient.builder().requestFactory(factory)).build();
         return OllamaChatModel.builder().ollamaApi(api)
-                .defaultOptions(OllamaChatOptions.builder().model(MODEL).temperature(0.0).format("json").build())
+                .defaultOptions(OllamaChatOptions.builder().model(MODEL).temperature(0.0).numCtx(6144).disableThinking().build())
                 .build();
     }
 
@@ -83,6 +83,9 @@ class ScorerEvalTest {
                     r.llm() == null ? "FAILED" : r.llm(), diff, r.fit() == null ? "" : r.fit(),
                     r.millis() / 1000.0));
         }
+        rows.stream().filter(r -> r.error() != null)
+                .forEach(r -> sb.append("\n- FAILED #%d: %s".formatted(r.id(), r.error())));
+        sb.append("\n");
         long failed = rows.stream().filter(r -> r.llm() == null).count();
         double avgSeconds = rows.stream().mapToLong(Row::millis).average().orElse(0) / 1000;
         sb.append("\n- Jobs: %d, failed calls: %d, average time per job: %.1fs\n".formatted(rows.size(), failed, avgSeconds));

@@ -15,7 +15,9 @@ public record JobWatchProperties(
 
         public record Filter(
             List<String> locationKeywords,
-            List<String> titleExcludeKeywords){
+            List<String> titleExcludeKeywords,
+            // Jobs posted more than this many days ago are ignored. 0 = no limit.
+            int maxAgeDays){
         }
 
         public record Portal(
@@ -34,6 +36,16 @@ public record JobWatchProperties(
 
             public String apiUrl() {
                 return host + "/wday/cxs/" + tenant + "/" + site + "/jobs";
+            }
+
+            public String detailApiUrl(String externalPath) {
+                return host + "/wday/cxs/" + tenant + "/" + site + externalPath;
+            }
+
+            // Reverse of publicJobUrl: the part the detail API needs.
+            public String externalPathOf(String publicUrl) {
+                String prefix = host + "/en-US/" + site;
+                return publicUrl.startsWith(prefix) ? publicUrl.substring(prefix.length()) : "";
             }
 
             public String publicJobUrl(String externalPath) {
