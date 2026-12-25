@@ -1,0 +1,215 @@
+{
+  "_how_to_label": "Set label to 0-100: how good a fit is this job for YOU (80+ = apply today, 50-79 = maybe, <50 = skip). Leave null to skip a job.",
+  "jobs": [
+    {
+      "id": 1,
+      "portal": "adobe",
+      "title": "Senior Scientist - Data Pipeline Engineer",
+      "location": "3 Locations",
+      "label": null
+    },
+    {
+      "id": 2,
+      "portal": "visa",
+      "title": "Associate Software Engineer, PWD",
+      "location": "BR - Remote - Brazil",
+      "label": null
+    },
+    {
+      "id": 3,
+      "portal": "visa",
+      "title": "Sr SW Engineer, Tribe Investments",
+      "location": "BR - Remote - Brazil",
+      "label": null
+    },
+    {
+      "id": 4,
+      "portal": "adobe",
+      "title": "Senior Technical Consultant- Workfront",
+      "location": "Bangalore",
+      "label": null
+    },
+    {
+      "id": 5,
+      "portal": "autodesk",
+      "title": "License Compliance, Mgmt 4 [INC FY28]",
+      "location": "Beijing, CHN",
+      "label": null
+    },
+    {
+      "id": 6,
+      "portal": "visa",
+      "title": "Job Profile Sr. SW Engineer; Software Engineering -Devops",
+      "location": "IN - Bengaluru, India",
+      "label": null
+    },
+    {
+      "id": 7,
+      "portal": "visa",
+      "title": "Software Developer - Senior Consultant level, Middleware Reliability Engineering",
+      "location": "IN - Bengaluru, India",
+      "label": null
+    },
+    {
+      "id": 8,
+      "portal": "adobe",
+      "title": "Senior Engineer, Backend & AI Systems",
+      "location": "4 Locations",
+      "label": null
+    },
+    {
+      "id": 9,
+      "portal": "mastercard",
+      "title": "Principal Software Engineer - Java Architect, Microservices, Cloud, Springboot",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 10,
+      "portal": "visa",
+      "title": "Vice President, Dispute Processing",
+      "location": "2 Locations",
+      "label": null
+    },
+    {
+      "id": 11,
+      "portal": "adobe",
+      "title": "Technical Consultant",
+      "location": "Bangalore",
+      "label": null
+    },
+    {
+      "id": 12,
+      "portal": "mastercard",
+      "title": "Software Engineer II (Mainframe Developer)",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 13,
+      "portal": "autodesk",
+      "title": "Technical Adoption Specialist, Civil 3D, French speaking",
+      "location": "5 Locations",
+      "label": null
+    },
+    {
+      "id": 14,
+      "portal": "mastercard",
+      "title": "Senior Software Engineer (Database Developer)",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 15,
+      "portal": "adobe",
+      "title": "Full Stack Engineer",
+      "location": "Bangalore",
+      "label": null
+    },
+    {
+      "id": 16,
+      "portal": "mastercard",
+      "title": "Lead Software Engineer",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 17,
+      "portal": "mastercard",
+      "title": "Vice President, Software Engineering",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 18,
+      "portal": "visa",
+      "title": "Senior Software Engineer, Seller Management",
+      "location": "BR - Remote - Brazil",
+      "label": null
+    },
+    {
+      "id": 19,
+      "portal": "mastercard",
+      "title": "Senior Software Engineer (Java Backend Developer with experience in designing, developing, coding)",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 20,
+      "portal": "mastercard",
+      "title": "Lead Software Engineer (Connex)",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 21,
+      "portal": "mastercard",
+      "title": "Lead Software Engineer",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 22,
+      "portal": "mastercard",
+      "title": "Lead Software Engineer (Java Developer)",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 23,
+      "portal": "adobe",
+      "title": "Mgr, Software Development",
+      "location": "3 Locations",
+      "label": null
+    },
+    {
+      "id": 24,
+      "portal": "visa",
+      "title": "Software Engineer - Sr. Consultant level-Mainframe-12+yrs",
+      "location": "IN - Bengaluru, India",
+      "label": null
+    },
+    {
+      "id": 25,
+      "portal": "adobe",
+      "title": "Senior AI Systems Engineer \u2014 C++ / Applied AI",
+      "location": "6 Locations",
+      "label": null
+    },
+    {
+      "id": 26,
+      "portal": "visa",
+      "title": "Sr. Software Engineer ( 3 - 5 years of exp in NodeJs, Python, React, GenAI)",
+      "location": "IN - Bengaluru, India",
+      "label": null
+    },
+    {
+      "id": 27,
+      "portal": "mastercard",
+      "title": "Senior Software Engineer - Java Full Stack React/Angular",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 28,
+      "portal": "mastercard",
+      "title": "Lead Software Engineer",
+      "location": "Pune, India",
+      "label": null
+    },
+    {
+      "id": 29,
+      "portal": "adobe",
+      "title": "AEM Technical Architect",
+      "location": "2 Locations",
+      "label": null
+    },
+    {
+      "id": 30,
+      "portal": "mastercard",
+      "title": "Senior Software Engineer (Mainframe Developer)",
+      "location": "Pune, India",
+      "label": null
+    }
+  ]
+}

@@ -1,4 +1,7 @@
 spring:
+  main:
+    # Spring AI brings in WebFlux; this app has no web server, so stop Boot expecting one.
+    web-application-type: none
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/${POSTGRES_DB:jobwatch}
     username: ${POSTGRES_USER:jobwatch}
@@ -18,7 +21,27 @@ spring:
       # A new consumer group starts from the oldest message, so nothing is skipped.
       auto-offset-reset: earliest
 
+  # Boot applies these to the HTTP client Spring AI uses, so a hung Ollama cannot block forever.
+  http:
+    client:
+      connect-timeout: 5s
+      read-timeout: 120s
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      init:
+        # Do not try to download models at startup; we pulled it by hand.
+        pull-model-strategy: never
+      chat:
+        options:
+          model: llama3.2:3b
+          # 0 = as repeatable as possible, which is what we want for scoring.
+          temperature: 0.0
+          format: json
+
 jobwatch:
+  scorer:
+    resume-path: ${RESUME_PATH:resume.md}
   poll-interval: PT1H
   request-delay-ms: 5000
   max-pages-per-portal: 25
