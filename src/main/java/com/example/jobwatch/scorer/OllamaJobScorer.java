@@ -42,7 +42,7 @@ public class OllamaJobScorer implements JobScorer {
                     .user(userPrompt(job))
                     // qwen3 "thinks" out loud before answering: slow, and not needed here.
                     // These options are merged with the model settings from application.yml.
-                    .options(OllamaChatOptions.builder().disableThinking().build())
+                    .options(OllamaChatOptions.builder().disableThinking())
                     // Ollama is given the JSON schema and can only produce matching JSON,
                     // instead of "please reply in JSON" in the prompt, which small models ignore.
                     .advisors(AdvisorParams.ENABLE_NATIVE_STRUCTURED_OUTPUT)
@@ -52,13 +52,33 @@ public class OllamaJobScorer implements JobScorer {
             // Timeouts, connection errors and unparseable JSON all land here.
             throw new ScoringException("LLM call failed for job " + job.jobId(), e);
         }
-        return validate(result, job);
+        return capWithoutDescription(validate(result, job), job);
+    }
+
+    // Without the description the model is guessing from a title, so it may not be more
+    // than fairly confident, however good the title sounds.
+    static final int TITLE_ONLY_MAX_SCORE = 70;
+
+    static JobScore capWithoutDescription(JobScore r, JobDiscovered job) {
+        boolean hasDescription = job.description() != null && !job.description().isBlank();
+        if (hasDescription || r.score() <= TITLE_ONLY_MAX_SCORE) {
+            return r;
+        }
+        return new JobScore(TITLE_ONLY_MAX_SCORE, r.matchedSkills(), r.missingSkills(), r.seniorityFit(), r.reason());
     }
 
     static String userPrompt(JobDiscovered job) {
         String prompt = "Company: %s%nTitle: %s%nLocation: %s%n".formatted(job.portal(), job.title(), job.location());
         if (job.description() == null || job.description().isBlank()) {
-            return prompt;
+            // Title only: the requirements are unknown, so say what titles imply.
+            return prompt + """
+
+                    There is no job description, so judge from the title only.
+                    Titles with Senior, Sr, Principal, Staff, Lead, Architect, Manager or Consultant imply
+                    5 or more years: set seniorityFit to TOO_SENIOR and score at most 35.
+                    Roles in another specialty (machine learning, data science, mainframe, security,
+                    networking, site reliability, front-end only, recruiting, sales) score at most 40.
+                    """;
         }
         return prompt + "%nJob description:%n%s%n".formatted(job.description());
     }

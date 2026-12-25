@@ -11,9 +11,9 @@ import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 import org.springframework.kafka.support.converter.RecordMessageConverter;
-import org.springframework.kafka.support.converter.StringJsonMessageConverter;
+import org.springframework.kafka.support.converter.StringJacksonJsonMessageConverter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class KafkaConfig {
@@ -33,8 +33,8 @@ public class KafkaConfig {
 
     // Turns the JSON string into the record type of the listener's parameter.
     @Bean
-    RecordMessageConverter messageConverter(ObjectMapper mapper) {
-        return new StringJsonMessageConverter(mapper);
+    RecordMessageConverter messageConverter(JsonMapper mapper) {
+        return new StringJacksonJsonMessageConverter(mapper);
     }
 
     // Spring Boot applies this to every @KafkaListener. A failed message is retried

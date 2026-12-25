@@ -1,215 +1,215 @@
 {
-  "_how_to_label": "Bengaluru jobs only. Set label to 0-100: how good a fit is this job for YOU (about 2.5 years of experience, backend/Java). 80+ = apply today, 50-79 = maybe, <50 = skip. Leave null to skip a job.",
+  "_how_to_label": "Bengaluru jobs only. label = 0-100: how good a fit for a candidate with about 2.5 years of experience in Java/Spring backend and middleware (Amadeus), judged from the title alone: right level (0-4 years), backend/Java/Spring/platform stack, worth applying to. 80+ apply today, 50-79 maybe, below 50 skip. Edit any you disagree with.",
   "jobs": [
     {
       "id": 1,
       "portal": "adobe",
       "title": "Forward Deployed Engineer",
       "location": "Bangalore",
-      "label": null
+      "label": 45
     },
     {
       "id": 2,
       "portal": "adobe",
       "title": "Full Stack Engineer",
       "location": "Bangalore",
-      "label": null
+      "label": 55
     },
     {
       "id": 3,
       "portal": "adobe",
       "title": "Senior Technical Consultant- Workfront",
       "location": "Bangalore",
-      "label": null
+      "label": 20
     },
     {
       "id": 4,
       "portal": "adobe",
       "title": "Technical Consultant",
       "location": "Bangalore",
-      "label": null
+      "label": 30
     },
     {
       "id": 5,
       "portal": "autodesk",
       "title": "Apprentice, Talent Acquisition & People Experience",
       "location": "Bengaluru, IND",
-      "label": null
+      "label": 0
     },
     {
       "id": 6,
       "portal": "autodesk",
       "title": "Software Engineer - Intelligent Experiences",
       "location": "Bengaluru, IND",
-      "label": null
+      "label": 75
     },
     {
       "id": 7,
       "portal": "visa",
       "title": "Job Profile Sr. SW Engineer; Software Engineering -Devops",
       "location": "IN - Bengaluru, India",
-      "label": null
+      "label": 45
     },
     {
       "id": 8,
       "portal": "visa",
       "title": "Software Developer - Senior Consultant level, Middleware Reliability Engineering",
       "location": "IN - Bengaluru, India",
-      "label": null
+      "label": 55
     },
     {
       "id": 9,
       "portal": "visa",
       "title": "Software Engineer - Sr. Consultant level (10 - 13 years of exp in Python, strong GenAI solution development, Azure OpenAI, Azure AI Foundry, Azure AI Search)",
       "location": "IN - Bengaluru, India",
-      "label": null
+      "label": 5
     },
     {
       "id": 10,
       "portal": "visa",
       "title": "Software Engineer - Sr. Consultant level-Mainframe-12+yrs",
       "location": "IN - Bengaluru, India",
-      "label": null
+      "label": 2
     },
     {
       "id": 11,
       "portal": "visa",
       "title": "Sr. SW Engineer ( 3 - 5 years of exp in Java, Spring Boot, Microservices, Angular / React, GenAI)",
       "location": "IN - Bengaluru, India",
-      "label": null
+      "label": 80
     },
     {
       "id": 12,
       "portal": "visa",
       "title": "Sr. Site Reliability (5-7 years' exp, ServiceNow Development, JavaScript, CSA Certification)",
       "location": "IN - Bengaluru, India",
-      "label": null
+      "label": 10
     },
     {
       "id": 13,
       "portal": "visa",
       "title": "Sr. Software Engineer ( 3 - 5 years of exp in NodeJs, Python, React, GenAI)",
       "location": "IN - Bengaluru, India",
-      "label": null
+      "label": 30
     },
     {
       "id": 14,
       "portal": "ebay",
       "title": "Opensearch Backend Engineer",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 65
     },
     {
       "id": 15,
       "portal": "ebay",
       "title": "MTS 2, Backend Software Engineer",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 60
     },
     {
       "id": 16,
       "portal": "ebay",
       "title": "Software Engineer 3",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 50
     },
     {
       "id": 17,
       "portal": "ebay",
       "title": "Platform Engineer, Python",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 40
     },
     {
       "id": 18,
       "portal": "ebay",
       "title": "Machine Learning Engineer",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 15
     },
     {
       "id": 19,
       "portal": "ebay",
       "title": "Software Engineer 3 \u2013 Network Security",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 30
     },
     {
       "id": 20,
       "portal": "ebay",
       "title": "Site Reliability Engineer 3",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 35
     },
     {
       "id": 21,
       "portal": "ebay",
       "title": "MTS 1, Site Reliability Engineer",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 45
     },
     {
       "id": 22,
       "portal": "ebay",
       "title": "Sr. MTS, Software Engineer - FullStack",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 25
     },
     {
       "id": 23,
       "portal": "ebay",
       "title": "Platform Engineer \u2013 CI/CD Infrastructure",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 40
     },
     {
       "id": 24,
       "portal": "ebay",
       "title": "Sr MTS Machine Learning Engineer",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 5
     },
     {
       "id": 25,
       "portal": "ebay",
       "title": "SWE-3 Machine Learning Engineer",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 10
     },
     {
       "id": 26,
       "portal": "ebay",
       "title": "MTS-2 Machine Learning Engineer",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 10
     },
     {
       "id": 27,
       "portal": "ebay",
       "title": "MTS1 - Platform Security",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 45
     },
     {
       "id": 28,
       "portal": "ebay",
       "title": "MTS 2 \u2013 Cloud Traffic",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 25
     },
     {
       "id": 29,
       "portal": "ebay",
       "title": "MTS 2 - Distributed Databases",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 40
     },
     {
       "id": 30,
       "portal": "ebay",
       "title": "Senior MTS - Distributed Databases",
       "location": "Bengaluru, India",
-      "label": null
+      "label": 15
     }
   ]
 }

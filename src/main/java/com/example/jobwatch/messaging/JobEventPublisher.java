@@ -7,8 +7,8 @@ import java.util.concurrent.TimeoutException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class JobEventPublisher {
@@ -26,7 +26,7 @@ public class JobEventPublisher {
         try {
             kafka.send(topic, Long.toString(jobId), mapper.writeValueAsString(event))
                     .get(10, TimeUnit.SECONDS);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Could not write event as JSON", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

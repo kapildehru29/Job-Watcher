@@ -23,9 +23,9 @@ import com.example.jobwatch.config.JobWatchProperties;
 import com.example.jobwatch.config.JobWatchProperties.Portal;
 import com.example.jobwatch.model.JobDetails;
 import com.example.jobwatch.model.JobPosting;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class WorkdayClient {
@@ -38,7 +38,7 @@ public class WorkdayClient {
     private static final String USER_AGENT = "JobWatch/1.0 (personal job alert script)";
 
     private final JobWatchProperties properties;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final JsonMapper mapper = JsonMapper.builder().build();
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
@@ -76,7 +76,7 @@ public class WorkdayClient {
 
             JsonNode postings = root.path("jobPostings");
             for (JsonNode node : postings) {
-                String externalPath = node.path("externalPath").asText();
+                String externalPath = node.path("externalPath").asString();
                 if (!externalPath.isBlank()) {
                     JobPosting job = toJob(portal, node, externalPath);
                     jobs.putIfAbsent(job.externalId(), job);
@@ -108,21 +108,21 @@ public class WorkdayClient {
                 throw new WorkdayException("Response has no jobPostings array");
             }
             return root;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new WorkdayException("Response is not valid JSON", e);
         }
     }
 
     private JobPosting toJob(Portal portal, JsonNode node, String externalPath) {
-        String externalId = node.path("bulletFields").path(0).asText();
+        String externalId = node.path("bulletFields").path(0).asString();
         if (externalId.isBlank()) {
             externalId = externalPath;
         }
         return new JobPosting(
                 externalId,
-                node.path("title").asText(),
-                node.path("locationsText").asText(),
-                node.path("postedOn").asText(),
+                node.path("title").asString(),
+                node.path("locationsText").asString(),
+                node.path("postedOn").asString(),
                 portal.publicJobUrl(externalPath),
                 externalPath);
     }
@@ -143,15 +143,15 @@ public class WorkdayClient {
                     .build();
             JsonNode info = mapper.readTree(send(request)).path("jobPostingInfo");
             List<String> locations = new ArrayList<>();
-            if (!info.path("location").asText("").isBlank()) {
-                locations.add(info.path("location").asText());
+            if (!info.path("location").asString("").isBlank()) {
+                locations.add(info.path("location").asString());
             }
-            info.path("additionalLocations").forEach(node -> locations.add(node.asText()));
+            info.path("additionalLocations").forEach(node -> locations.add(node.asString()));
             return new JobDetails(
-                    htmlToText(info.path("jobDescription").asText("")),
-                    parseDate(info.path("startDate").asText("")),
+                    htmlToText(info.path("jobDescription").asString("")),
+                    parseDate(info.path("startDate").asString("")),
                     locations);
-        } catch (WorkdayException | JsonProcessingException e) {
+        } catch (WorkdayException | JacksonException e) {
             log.warn("[{}] no description for '{}': {}", portal.name(), job.title(), e.getMessage());
             return new JobDetails(null, null, List.of());
         }
@@ -204,7 +204,7 @@ public class WorkdayClient {
                     .header("User-Agent", USER_AGENT)
                     .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
                     .build();
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new WorkdayException("Could not build request body", e);
         }
     }

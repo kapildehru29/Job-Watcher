@@ -55,4 +55,13 @@ class OllamaJobScorerTest {
         assertThat(OllamaJobScorer.userPrompt(withText)).contains("Job description:").contains("Needs Kafka");
         assertThat(OllamaJobScorer.userPrompt(JOB)).doesNotContain("Job description");
     }
+
+    @Test
+    void scoreIsCappedWhenThereIsNoDescription() {
+        var great = new JobScore(95, List.of(), List.of(), SeniorityFit.GOOD, "ok");
+        var withText = new JobDiscovered(1, "acme", "Engineer", "Pune", "u", "Needs Java");
+
+        assertThat(OllamaJobScorer.capWithoutDescription(great, JOB).score()).isEqualTo(70);
+        assertThat(OllamaJobScorer.capWithoutDescription(great, withText).score()).isEqualTo(95);
+    }
 }

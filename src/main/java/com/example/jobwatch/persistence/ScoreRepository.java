@@ -1,8 +1,8 @@
 package com.example.jobwatch.persistence;
 
 import com.example.jobwatch.scorer.JobScore;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -46,7 +46,7 @@ public class ScoreRepository {
     private String toJson(JobScore score) {
         try {
             return mapper.writeValueAsString(score);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Cannot serialise score", e);
         }
     }

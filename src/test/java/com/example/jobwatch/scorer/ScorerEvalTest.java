@@ -17,8 +17,8 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 import com.example.jobwatch.messaging.JobDiscovered;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 // Compares the LLM's scores with your hand labels. It calls the real Ollama, so it
 // only runs on request:   mvn test -Deval=true -Dtest=ScorerEvalTest
@@ -35,15 +35,15 @@ class ScorerEvalTest {
 
     @Test
     void compareLlmScoresWithLabels() throws Exception {
-        JsonNode jobs = new ObjectMapper()
+        JsonNode jobs = JsonMapper.builder().build()
                 .readTree(getClass().getResourceAsStream("/eval/labelled-jobs.json")).get("jobs");
         OllamaJobScorer scorer = new OllamaJobScorer(chatModel(),
                 Files.readString(Path.of(System.getProperty("eval.resume", "resume.md"))), MODEL);
 
         List<Row> rows = new ArrayList<>();
         for (JsonNode j : jobs) {
-            var job = new JobDiscovered(j.get("id").asLong(), j.get("portal").asText(),
-                    j.get("title").asText(), j.get("location").asText(), "", null);
+            var job = new JobDiscovered(j.get("id").asLong(), j.get("portal").asString(),
+                    j.get("title").asString(), j.get("location").asString(), "", null);
             Integer label = j.get("label").isNull() ? null : j.get("label").asInt();
             long start = System.currentTimeMillis();
             try {
@@ -68,7 +68,7 @@ class ScorerEvalTest {
         var api = OllamaApi.builder().baseUrl("http://localhost:11434")
                 .restClientBuilder(RestClient.builder().requestFactory(factory)).build();
         return OllamaChatModel.builder().ollamaApi(api)
-                .defaultOptions(OllamaChatOptions.builder().model(MODEL).temperature(0.0).numCtx(6144).disableThinking().build())
+                .options(OllamaChatOptions.builder().model(MODEL).temperature(0.0).numCtx(6144).disableThinking().build())
                 .build();
     }
 
