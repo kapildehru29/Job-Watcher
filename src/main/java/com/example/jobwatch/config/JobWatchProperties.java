@@ -22,16 +22,29 @@ public record JobWatchProperties(
 
         public record Portal(
             String name,
+            // workday (default), greenhouse or lever. Picks the JobSource that reads this portal.
+            String type,
             String host,
+            // Workday only: tenant and site are parts of its URL.
             String tenant,
             String site,
+            // Greenhouse board token or Lever company name (the last part of the careers-page URL).
+            String board,
             List<String> searchTexts) {
 
             // No search-texts configured means one empty search: all jobs.
             public Portal {
+                if (type == null || type.isBlank()) {
+                    type = "workday";
+                }
                 if (searchTexts == null || searchTexts.isEmpty()) {
                     searchTexts = List.of("");
                 }
+            }
+
+            // Greenhouse and Lever have fixed addresses; host is only set to point tests at a fake server.
+            public String hostOr(String defaultHost) {
+                return host == null || host.isBlank() ? defaultHost : host;
             }
 
             public String apiUrl() {

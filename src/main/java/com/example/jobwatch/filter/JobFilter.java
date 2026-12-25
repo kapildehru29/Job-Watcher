@@ -1,5 +1,7 @@
 package com.example.jobwatch.filter;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -39,6 +41,10 @@ public class JobFilter {
 
     // null if unreadable. "30+" counts as 31: at least 30 days, so older than any sensible limit.
     public static Integer ageInDays(JobPosting job) {
+        // Sources with an exact date (Greenhouse, Lever) need no guessing from text.
+        if (job.postedDate() != null) {
+            return (int) Math.max(0, ChronoUnit.DAYS.between(job.postedDate(), LocalDate.now()));
+        }
         String text = lower(job.postedOn());
         if (text.contains("today")) {
             return 0;

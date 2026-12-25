@@ -52,6 +52,14 @@ jobwatch:
     failure-threshold: 1
   board:
     path: ${BOARD_PATH:data/job-board.html}
+  notifier:
+    # Only jobs scoring at least this are sent to Telegram.
+    min-score: ${NOTIFY_MIN_SCORE:70}
+    telegram:
+      # Leave both empty to just log matches. See .env.example.
+      token: ${TELEGRAM_BOT_TOKEN:}
+      chat-id: ${TELEGRAM_CHAT_ID:}
+      base-url: https://api.telegram.org
   scorer:
     resume-path: ${RESUME_PATH:resume.md}
   poll-interval: PT1H
@@ -152,3 +160,18 @@ jobwatch:
       search-texts:
         - backend engineer
         - java developer
+    # Other kinds of site. type: greenhouse | lever (default: workday). board = last part of the
+    # careers-page URL: boards.greenhouse.io/<board> or jobs.lever.co/<board>.
+    # They return every job in one request, so only the title/location/age filter above narrows them.
+    - name: stripe
+      type: greenhouse
+      board: stripe
+    - name: databricks
+      type: greenhouse
+      board: databricks
+    - name: cred
+      type: lever
+      board: cred
+    - name: meesho
+      type: lever
+      board: meesho
