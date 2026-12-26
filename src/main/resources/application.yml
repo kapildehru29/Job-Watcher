@@ -207,3 +207,227 @@ jobwatch:
     - name: meesho
       type: lever
       board: meesho
+    - name: razorpay
+      type: greenhouse
+      board: razorpaysoftwareprivatelimited
+    - name: groww
+      type: greenhouse
+      board: groww
+    - name: quince
+      type: greenhouse
+      board: quince
+    - name: airbnb
+      type: greenhouse
+      board: airbnb
+    - name: cloudflare
+      type: greenhouse
+      board: cloudflare
+    - name: figma
+      type: greenhouse
+      board: figma
+    - name: mongodb
+      type: greenhouse
+      board: mongodb
+    - name: postman
+      type: greenhouse
+      board: postman
+    - name: coinbase
+      type: greenhouse
+      board: coinbase
+    - name: robinhood
+      type: greenhouse
+      board: robinhood
+    - name: discord
+      type: greenhouse
+      board: discord
+    - name: doordash
+      type: greenhouse
+      board: doordashusa
+    - name: alphagrep-securities
+      type: greenhouse
+      board: alphagrepsecurities
+    - name: rubrik
+      type: greenhouse
+      board: rubrik
+    - name: okta
+      type: greenhouse
+      board: okta
+    - name: twilio
+      type: greenhouse
+      board: twilio
+    - name: gitlab
+      type: greenhouse
+      board: gitlab
+    - name: elastic
+      type: greenhouse
+      board: elastic
+    - name: pinterest
+      type: greenhouse
+      board: pinterest
+    - name: lyft
+      type: greenhouse
+      board: lyft
+    - name: dropbox
+      type: greenhouse
+      board: dropbox
+    - name: brex
+      type: greenhouse
+      board: brex
+    - name: chime
+      type: greenhouse
+      board: chime
+    - name: scale-ai
+      type: greenhouse
+      board: scaleai
+    - name: anthropic
+      type: greenhouse
+      board: anthropic
+    - name: harness
+      type: greenhouse
+      board: harnessinc
+    - name: zeta
+      type: lever
+      board: zeta
+    - name: palantir
+      type: lever
+      board: palantir
+    - name: spotify
+      type: lever
+      board: spotify
+    - name: netflix
+      type: lever
+      board: netflix
+    - name: atlassian
+      type: lever
+      board: atlassian
+    - name: plaid
+      type: lever
+      board: plaid
+    - name: gojek-goto
+      type: lever
+      board: gojek
+    - name: paytm
+      type: lever
+      board: paytm
+    - name: dunzo
+      type: lever
+      board: dunzo
+    - name: hevo-data
+      type: lever
+      board: hevodata
+    - name: highradius
+      type: lever
+      board: highradius
+    - name: coupa
+      type: lever
+      board: coupa
+    - name: zoox
+      type: lever
+      board: zoox
+    - name: shield-ai
+      type: lever
+      board: shieldai
+    - name: branch
+      type: lever
+      board: branch
+    - name: bazaarvoice
+      type: lever
+      board: bazaarvoice
+    - name: workday
+      host: https://workday.wd5.myworkdayjobs.com
+      tenant: workday
+      site: Workday
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: paypal
+      host: https://paypal.wd1.myworkdayjobs.com
+      tenant: paypal
+      site: jobs
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: walmart
+      host: https://walmart.wd5.myworkdayjobs.com
+      tenant: walmart
+      site: WalmartExternal
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: target
+      host: https://target.wd5.myworkdayjobs.com
+      tenant: target
+      site: targetcareers
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: cisco
+      host: https://cisco.wd5.myworkdayjobs.com
+      tenant: cisco
+      site: Cisco_Careers
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: dell
+      host: https://dell.wd1.myworkdayjobs.com
+      tenant: dell
+      site: External
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: amadeus
+      host: https://amadeus.wd3.myworkdayjobs.com
+      tenant: amadeus
+      site: jobs
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: american-express
+      host: https://aexp.wd1.myworkdayjobs.com
+      tenant: aexp
+      site: External
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: blackrock
+      host: https://blackrock.wd1.myworkdayjobs.com
+      tenant: blackrock
+      site: BlackRock_Professional
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: accenture
+      host: https://accenture.wd3.myworkdayjobs.com
+      tenant: accenture
+      site: AccentureCareers
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: jpmorgan-chase
+      host: https://jpmc.wd5.myworkdayjobs.com
+      tenant: jpmc
+      site: External
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: wells-fargo
+      host: https://wf.wd1.myworkdayjobs.com
+      tenant: wf
+      site: WellsFargoJobs
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: fidelity
+      host: https://fmr.wd1.myworkdayjobs.com
+      tenant: fmr
+      site: FidelityCareers
+      search-texts:
+        - backend engineer
+        - java developer
+    - name: warner-bros-discovery
+      host: https://warnerbros.wd5.myworkdayjobs.com
+      tenant: warnerbros
+      site: global
+      search-texts:
+        - backend engineer
+        - java developer
