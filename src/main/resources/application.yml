@@ -1,12 +1,14 @@
 spring:
+  application:
+    name: jobwatch
   task:
     scheduling:
       pool:
         # The poller can run for minutes; without a second thread the job board page would not refresh meanwhile.
         size: 2
   main:
-    # Spring AI brings in WebFlux; this app has no web server, so stop Boot expecting one.
-    web-application-type: none
+    # Spring AI brings in WebFlux, so a small Netty server runs. It only serves /actuator/health for Kubernetes probes.
+    web-application-type: reactive
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/${POSTGRES_DB:jobwatch}
     username: ${POSTGRES_USER:jobwatch}
@@ -22,6 +24,11 @@ spring:
         max.block.ms: 5000
         request.timeout.ms: 5000
         delivery.timeout.ms: 8000
+    # Each send and each listener call becomes a trace span; the trace id travels in a Kafka header.
+    template:
+      observation-enabled: true
+    listener:
+      observation-enabled: true
     consumer:
       # A new consumer group starts from the oldest message, so nothing is skipped.
       auto-offset-reset: earliest
@@ -44,6 +51,31 @@ spring:
           temperature: 0.0
           # Resume + job description + schema must fit, or Ollama silently cuts the start of the prompt.
           num-ctx: 6144
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        # Adds /actuator/health/liveness and /actuator/health/readiness.
+        enabled: true
+  tracing:
+    sampling:
+      # Low traffic, so keep every trace.
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+  # Only traces are wanted; do not try to push metrics to a collector that is not there.
+  otlp:
+    metrics:
+      export:
+        enabled: false
 
 jobwatch:
   circuit-breaker:
